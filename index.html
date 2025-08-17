@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Literário Interativo</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 20px;
+    transition: background 0.5s;
+    color: #fff;
+  }
+  h1, h2 {
+    text-shadow: 1px 1px 4px #000;
+  }
+  select, input[type="text"], button {
+    padding: 10px;
+    margin: 10px;
+    font-size: 1rem;
+    border-radius: 8px;
+    border: 2px solid #fff;
+    transition: transform 0.2s;
+  }
+  select:hover, input:hover, button:hover {
+    transform: scale(1.05);
+  }
+  .question {
+    background-color: rgba(255,255,255,0.85);
+    color: #000;
+    margin: 15px auto;
+    padding: 15px;
+    border-radius: 12px;
+    max-width: 500px;
+    box-shadow: 3px 3px 10px rgba(0,0,0,0.3);
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .question:focus-within {
+    animation: pulse 1s infinite;
+    box-shadow: 0 0 20px #fff;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+    100% { transform: scale(1); }
+  }
+  .hidden { display: none; }
+  .mystery-box {
+    margin-top: 20px;
+    padding: 20px;
+    background-color: rgba(0,0,0,0.8);
+    color: #fff;
+    border-radius: 15px;
+    display: none;
+    animation: fadeIn 1s ease-in-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px);}
+    to { opacity: 1; transform: translateY(0);}
+  }
+  .feedback {
+    margin-top: 5px;
+    font-style: italic;
+    animation: fadeIn 1s ease-in-out;
+  }
+  a { color: #fff; text-decoration: underline; }
+  .confetti {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 9999;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background-color: red;
+    opacity: 0.7;
+    animation: fall 3s linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(100vh) rotate(360deg); }
+  }
+</style>
+</head>
+<body>
+
+<h1>Quiz Literário Interativo</h1>
+<p>Escolha um gênero literário e responda 4 perguntas para desbloquear a Caixa Mistério!</p>
+
+<select id="genreSelect">
+  <option value="">--Selecione o gênero--</option>
+  <option value="romance">Romance</option>
+  <option value="terror">Terror</option>
+  <option value="poesia">Poesia</option>
+  <option value="ficcao">Ficção Científica</option>
+  <option value="suspense">Suspense</option>
+  <option value="aventura">Aventura</option>
+</select>
+
+<div id="questionsContainer" class="hidden"></div>
+
+<div id="codeContainer" class="hidden">
+  <h2>Insira o código para abrir a Caixa Mistério</h2>
+  <input type="text" id="mysteryCode" placeholder="Digite o código aqui">
+  <button onclick="checkMysteryCode()">Abrir Caixa Mistério</button>
+</div>
+
+<div id="mysteryBox" class="mystery-box">
+  <h2>🎉 Segredo Literário!</h2>
+  <p id="secretContent"></p>
+</div>
+
+<div class="confetti" id="confettiContainer"></div>
+
+<audio id="bgMusic" loop></audio>
+<audio id="correctSound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="wrongSound" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+
+<p style="margin-top: 50px; font-size:0.9rem;">
+Créditos: Bruno Reallyme, criador do Universo Reallyme - <a href="https://universoreallyme.com.br" target="_blank">universoreallyme.com.br</a>
+</p>
+
+<script>
+const quizData = {
+  romance: [
+    { q: "Qual é o tema central de um romance?", hint: "Amor e relacionamentos", answer: "amor" },
+    { q: "Romances costumam ter um final...", hint: "Normalmente feliz ou emocional", answer: "feliz" },
+    { q: "Um romance famoso é escrito por Jane Austen. Qual o nome de um livro dela?", hint: "Começa com P...", answer: "pride and prejudice" },
+    { q: "Qual é o público alvo típico de romances?", hint: "Adultos e jovens adultos", answer: "adultos" }
+  ],
+  terror: [
+    { q: "Qual sentimento o terror provoca?", hint: "Faz arrepiar", answer: "medo" },
+    { q: "Cenários de terror geralmente incluem...", hint: "Lugares escuros e misteriosos", answer: "assombrado" },
+    { q: "Um autor famoso de terror é Stephen...", hint: "Último nome começa com K", answer: "king" },
+    { q: "O terror é mais eficaz à noite ou de dia?", hint: "Quando está escuro", answer: "noite" }
+  ],
+  poesia: [
+    { q: "A poesia é formada por...", hint: "Versos e...", answer: "estrofes" },
+    { q: "Ritmo e rima são importantes em...", hint: "Um tipo de literatura", answer: "poesia" },
+    { q: "Um poeta famoso brasileiro: Carlos...", hint: "Último nome começa com D", answer: "drummond" },
+    { q: "Poesia frequentemente expressa...", hint: "Sentimentos e...", answer: "emoções" }
+  ],
+  ficcao: [
+    { q: "Ficção científica envolve...", hint: "Tecnologia e...", answer: "futuro" },
+    { q: "Um autor clássico de ficção científica: Isaac...", hint: "Último nome famoso", answer: "asimov" },
+    { q: "Naves espaciais e alienígenas aparecem em...", hint: "Um gênero futurista", answer: "ficcao" },
+    { q: "Ficção científica muitas vezes explora...", hint: "Possibilidades da...", answer: "tecnologia" }
+  ],
+  suspense: [
+    { q: "Suspense envolve...", hint: "Mistério e tensão", answer: "mistério" },
+    { q: "Um detetive famoso é Sherlock...", hint: "Último nome começa com H", answer: "holmes" },
+    { q: "Suspense mantém o leitor em...", hint: "Estado de expectativa", answer: "tensão" },
+    { q: "Suspense e terror são iguais? (sim/não)", hint: "Pense nas diferenças", answer: "não" }
+  ],
+  aventura: [
+    { q: "Aventura envolve...", hint: "Viagens e...", answer: "perigos" },
+    { q: "Um exemplo de literatura de aventura: 'Robinson...", hint: "Último nome do personagem", answer: "crusoe" },
+    { q: "O protagonista geralmente enfrenta...", hint: "Obstáculos e...", answer: "desafios" },
+    { q: "Aventura é mais sobre ação ou sentimentos?", hint: "Escolha ação ou sentimentos", answer: "ação" }
+  ]
+};
+
+const genreColors = {
+  romance: "linear-gradient(135deg, #ff9a9e, #fad0c4)",
+  terror: "linear-gradient(135deg, #0f0c29, #302b63, #24243e)",
+  poesia: "linear-gradient(135deg, #fbc2eb, #a6c1ee)",
+  ficcao: "linear-gradient(135deg, #00c6ff, #0072ff)",
+  suspense: "linear-gradient(135deg, #333333, #dd1818)",
+  aventura: "linear-gradient(135deg, #f7971e, #ffd200)"
+};
+
+const genreMusic = {
+  romance: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+  terror: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+  poesia: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+  ficcao: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
+  suspense: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
+  aventura: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3"
+};
+
+let currentGenre = '';
+document.getElementById('genreSelect').addEventListener('change', function() {
+  const genre = this.value;
+  if (!genre) return;
+  currentGenre = genre;
+  document.body.style.background = genreColors[genre];
+  const bgMusic = document.getElementById('bgMusic');
+  bgMusic.src = genreMusic[genre];
+  bgMusic.play();
+
+  const container = document.getElementById('questionsContainer');
+  container.innerHTML = "";
+  quizData[genre].forEach((item, index) => {
+    const div = document.createElement('div');
+    div.className = "question";
+    div.innerHTML = `<p><strong>Pergunta ${index + 1}:</strong> ${item.q}</p><p><em>Dica: ${item.hint}</em></p><input type='text' id='answer${index}' placeholder='Digite sua resposta'><div id='feedback${index}' class='feedback'></div>`;
+    container.appendChild(div);
+  });
+  const submitBtn = document.createElement('button');
+  submitBtn.textContent = "Verificar Respostas";
+  submitBtn.onclick = () => checkAnswers();
+  container.appendChild(submitBtn);
+  container.classList.remove('hidden');
+  document.getElementById('codeContainer').classList.add('hidden');
+  document.getElementById('mysteryBox').style.display = 'none';
+});
+
+function checkAnswers() {
+  let correct = 0;
+  quizData[currentGenre].forEach((item, index) => {
+    const userAnswer = document.getElementById(`answer${index}`).value.trim().toLowerCase();
+    const feedback = document.getElementById(`feedback${index}`);
+    if (userAnswer === item.answer.toLowerCase()) {
+      correct++;
+      feedback.textContent = "✅ Correto!";
+      feedback.style.color = "#00a800";
+    } else {
+      feedback.textContent = `❌ Errado! Resposta correta: ${item.answer}`;
+      feedback.style.color = "#d8000c";
+    }
+  });
+  if (correct === 4) {
+    document.getElementById('correctSound').play();
+    launchConfetti();
+    setTimeout(() => alert("Parabéns! Você respondeu todas corretamente. Agora insira o código!"), 300);
+    document.getElementById('codeContainer').classList.remove('hidden');
+  } else {
+    document.getElementById('wrongSound').play();
+  }
+}
+
+function checkMysteryCode() {
+  const code = document.getElementById('mysteryCode').value.trim().toLowerCase();
+  if (code === "literatura123") {
+    document.getElementById('secretContent').textContent = "🎁 Segredo: A leitura amplia sua mente e permite viver milhares de vidas através dos gêneros literários!";
+    document.getElementById('mysteryBox').style.display = 'block';
+  } else {
+    alert("Código incorreto! Tente novamente.");
+  }
+}
+
+function launchConfetti() {
+  const container = document.getElementById('confettiContainer');
+  for(let i=0;i<100;i++) {
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti-piece';
+    confetti.style.backgroundColor = `hsl(${Math.random()*360}, 100%, 50%)`;
+    confetti.style.left = `${Math.random()*100}%`;
+    confetti.style.animationDuration = `${2+Math.random()*3}s`;
+    container.appendChild(confetti);
+    setTimeout(() => confetti.remove(), 3000);
+  }
+}
+</script>
+</body>
+</html>
